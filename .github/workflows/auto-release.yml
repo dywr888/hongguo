@@ -1,0 +1,72 @@
+name: 自动发布新版本 (+0.01)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '目标版本号（留空 = 当前版本 +0.01，例如 1.0.5 -> 1.0.6）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    name: Bump version and tag
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Compute new version
+        id: ver
+        run: |
+          CUR=$(grep -oP 'versionName\s+"\K[^"]+' app/build.gradle)
+          CODE=$(grep -oP 'versionCode\s+\K[0-9]+' app/build.gradle)
+          echo "current_version=$CUR"
+          echo "current_code=$CODE"
+          INPUT_VERSION="${{ inputs.version }}"
+          if [ -n "$INPUT_VERSION" ]; then
+            NEW_VER="$INPUT_VERSION"
+          else
+            MAJOR=${CUR%%.*}
+            REST=${CUR#*.}
+            MINOR=${REST%%.*}
+            PATCH=${REST##*.}
+            NEW_VER="$MAJOR.$MINOR.$((PATCH+1))"
+          fi
+          NEW_CODE=$((CODE+1))
+          echo "new_version=$NEW_VER"
+          echo "new_code=$NEW_CODE"
+          echo "new_version=$NEW_VER" >> "$GITHUB_OUTPUT"
+          echo "new_code=$NEW_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Update version in app/build.gradle
+        run: |
+          NEW_VER="${{ steps.ver.outputs.new_version }}"
+          NEW_CODE="${{ steps.ver.outputs.new_code }}"
+          sed -i "s/versionName \"[^\"]*\"/versionName \"$NEW_VER\"/" app/build.gradle
+          sed -i "s/versionCode [0-9]*/versionCode $NEW_CODE/" app/build.gradle
+          echo "---- updated ----"
+          grep -nE 'versionName|versionCode' app/build.gradle
+
+      - name: Commit and push
+        run: |
+          git add app/build.gradle
+          git commit -m "release: bump version to ${{ steps.ver.outputs.new_version }}"
+          git push origin HEAD:main
+
+      - name: Create and push tag
+        run: |
+          NEW_VER="${{ steps.ver.outputs.new_version }}"
+          git tag "v$NEW_VER"
+          git push origin "v$NEW_VER"
+          echo "tag v$NEW_VER pushed"
