@@ -31,7 +31,7 @@ jobs:
           if [ -n "$STORE_FILE" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$STORE_FILE" | base64 -d > hongguo.jks
             cat > keystore.properties <<PROP
-          storeFile=/root/work/hongguo/hongguo.jks
+          storeFile=$(pwd)/hongguo.jks
           storePassword=$STORE_PASSWORD
           keyAlias=$KEY_ALIAS
           keyPassword=$KEY_PASSWORD
