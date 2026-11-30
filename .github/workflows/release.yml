@@ -50,11 +50,22 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon
         timeout-minutes: 30
 
+      - name: Locate APK
+        id: apk
+        run: |
+          APK=$(find app/build/outputs/apk/release -name "*.apk" -print -quit)
+          if [ -z "$APK" ]; then
+            echo "No APK found under app/build/outputs/apk/release"
+            exit 1
+          fi
+          echo "apk_path=$APK"
+          echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: app-release
-          path: app/build/outputs/apk/release/app-release.apk
+          path: ${{ steps.apk.outputs.apk_path }}
           if-no-files-found: error
 
       - name: Create GitHub Release
@@ -68,4 +79,4 @@ jobs:
             - Xposed/LSPosed module for Hongguo short drama
             - Built by GitHub Actions
             - Signing: release (if secrets configured) else debug-fallback
-          files: app/build/outputs/apk/release/app-release.apk
+          files: ${{ steps.apk.outputs.apk_path }}
